@@ -1,60 +1,98 @@
-#include <string_view>
 #include "texture2d.hpp"
+#include <string_view>
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb/stb_image.h"
 #include <iostream>
 
-Texture2D::Texture2D(int width, int height, GLenum format, GLenum wrapOption, GLenum filterOption)
-	: mFormat{ format }
-{
-	bind(GL_TEXTURE_2D);
+Texture2D::Texture2D(int width, int height, GLenum format, GLenum wrapOption,
+                     GLenum filterOption)
+: mFormat{ format } {
+    bind(GL_TEXTURE_2D);
 
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapOption);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapOption);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filterOption);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filterOption);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapOption);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapOption);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filterOption);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filterOption);
 
-	glTexImage2D(GL_TEXTURE_2D, 0, mFormat, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, mFormat, width, height, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, nullptr);
+    glGenerateMipmap(GL_TEXTURE_2D);
 
-	glBindTexture(GL_TEXTURE_2D, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-Texture2D::Texture2D(std::string_view filePath, bool srgba, GLenum wrapOption, GLenum filterOption)
-	: mFilePath{ filePath }
-{
-	stbi_set_flip_vertically_on_load(false);
-	int width, height, sourceChannels;
-	unsigned char* data = stbi_load(filePath.data(), &width, &height, &sourceChannels, 4);
+// TODO use std::filesystem::path
+Texture2D::Texture2D(std::string_view filePath, bool srgba, GLenum wrapOption,
+                     GLenum filterOption) {
+    create(filePath, srgba, wrapOption, filterOption);
+}
 
-	if (!data) {
-		std::cerr << "Error loading file " << filePath << ". Reason: " << stbi_failure_reason() << "\n";
-	}
+void Texture2D::create(std::string_view filePath, bool srgba, GLenum wrapOption,
+                       GLenum filterOption) {
+    mFilePath = filePath;
+    stbi_set_flip_vertically_on_load(false);
+    int            width, height, sourceChannels;
+    unsigned char* data
+      = stbi_load(filePath.data(), &width, &height, &sourceChannels, 4);
 
-	bind(GL_TEXTURE_2D);
+    if (!data) {
+        std::cerr << "Error loading file " << filePath
+                  << ". Reason: " << stbi_failure_reason() << "\n";
+    }
 
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapOption);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapOption);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filterOption);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filterOption);
+    bind(GL_TEXTURE_2D);
 
-	mFormat = srgba ? GL_SRGB8_ALPHA8 : GL_RGBA;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapOption);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapOption);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                    GL_LINEAR_MIPMAP_LINEAR);
 
-	glTexImage2D(GL_TEXTURE_2D, 0, mFormat, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);
+    mFormat = srgba ? GL_SRGB8_ALPHA8 : GL_RGBA;
 
-	glBindTexture(GL_TEXTURE_2D, 0);
-	stbi_image_free(data);
+    glTexImage2D(GL_TEXTURE_2D, 0, mFormat, width, height, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, data);
+    glGenerateMipmap(GL_TEXTURE_2D);
+
+    glBindTexture(GL_TEXTURE_2D, 0);
+    stbi_image_free(data);
+}
+
+Texture2D Texture2D::fromAssetFile(const std::filesystem::path& imagePath,
+                                   UIProperties&                properties) {
+    return Texture2D{
+        imagePath.string(),
+        properties.getOrCreate<UIProperty::Type::bool_type>("srgb", true),
+        // properties.getOrCreate<UIProperty::Type::wrap_type>("wrapping"),
+        // properties.getOrCreate<UIProperty::Type::filter_type>("filtering")
+    };
+}
+
+void Texture2D::updateFromNewAssetProperties(UIProperties& properties) {
+    bool useSRGB{ properties.getOrCreate<UIProperty::Type::bool_type>("srgb",
+                                                                      true) };
+    if (useSRGB == (mFormat == GL_SRGB8_ALPHA8)) {
+        return;
+    }
+
+    create(mFilePath, useSRGB);
+}
+
+std::optional<JSON> Texture2D::optionalNewDataFileJSON() {
+    return std::nullopt;
 }
 
 void Texture2D::bind(unsigned int unit) const {
-	glActiveTexture(GL_TEXTURE0 + unit);
-	glBindTexture(GL_TEXTURE_2D, mTEX);
+    glActiveTexture(GL_TEXTURE0 + unit);
+    glBindTexture(GL_TEXTURE_2D, mTEX);
 }
 
 const std::string& Texture2D::getFilePath() {
-	return mFilePath;
+    return mFilePath;
 }
 
 void Texture2D::resize(int width, int height) const {
-	bind(GL_TEXTURE_2D);
-	glTexImage2D(GL_TEXTURE_2D, 0, mFormat, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+    bind(GL_TEXTURE_2D);
+    glTexImage2D(GL_TEXTURE_2D, 0, mFormat, width, height, 0, GL_RGB,
+                 GL_UNSIGNED_BYTE, nullptr);
 }

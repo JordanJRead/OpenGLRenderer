@@ -1,6 +1,7 @@
 #include "glad/glad.h"
 
 #include "GLFW/glfw3.h"
+#include "assetmanager.hpp"
 #include "componentmanager.hpp"
 #include "directories.hpp"
 #include "editor.hpp"
@@ -76,6 +77,8 @@ int main(int argc, char* argv[]) {
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
     ComponentManager::instance().loadScripts();
+    AssetManager::instance().loadFromDirectory(Directories::gameDirectoryPath
+                                               / "assets");
     Editor editor{ screenWidth, screenHeight, window };
     editor.run();
 

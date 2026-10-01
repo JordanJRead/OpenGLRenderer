@@ -15,6 +15,18 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(glfw)
 
+# cross guid
+set(CROSSGUID_TESTS OFF CACHE BOOL "Disable tests" FORCE)
+
+FetchContent_Declare(
+    crossguid
+    GIT_REPOSITORY https://github.com/graeme-hill/crossguid.git
+    GIT_TAG ca1bf4b810e2d188d04cb6286f957008ee1b7681
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(crossguid)
+
 # Assimp
 set(ASSIMP_BUILD_IFC_IMPORTER OFF CACHE BOOL "Disable IFC" FORCE)
 set(ASSIMP_BUILD_STEP_IMPORTER OFF CACHE BOOL "Disable STEP" FORCE)
@@ -45,6 +57,7 @@ add_library(Common STATIC ${ALL_SOURCES})
 
 target_link_libraries(Common PUBLIC glfw)
 target_link_libraries(Common PUBLIC assimp)
+target_link_libraries(Common PUBLIC crossguid)
 
 target_include_directories(Common PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_include_directories(Common PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include/imgui)

@@ -6,6 +6,11 @@ file(
     "${CMAKE_CURRENT_SOURCE_DIR}/*.h"
 )
 
+
+# cross guid
+include(FetchContent)
+set(CROSSGUID_TESTS OFF CACHE BOOL "Disable tests" FORCE)
+
 add_executable(Editor ${ALL_SOURCES})
 
 set_property(TARGET Editor PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:Editor>")
