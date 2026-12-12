@@ -6,6 +6,8 @@
 #include <string>
 #include <string_view>
 
+class AssetManager;
+
 class Component : public UIPropertyBased {
 public:
     Component(std::string_view componentName, const JSON& json, bool isScript);
@@ -14,7 +16,7 @@ public:
 
     bool isScript() const;
 
-    void renderUIProperties() override;
+    void renderUIProperties(const AssetManager& assetManager) final override;
 
     virtual ~Component();
 

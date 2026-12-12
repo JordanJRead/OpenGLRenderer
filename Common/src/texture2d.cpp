@@ -1,6 +1,7 @@
 #include "texture2d.hpp"
 #include <string_view>
 #define STB_IMAGE_IMPLEMENTATION
+#include "assetmanager.hpp"
 #include "stb/stb_image.h"
 #include <iostream>
 
@@ -22,18 +23,18 @@ Texture2D::Texture2D(int width, int height, GLenum format, GLenum wrapOption,
 }
 
 // TODO use std::filesystem::path
-Texture2D::Texture2D(std::string_view filePath, bool srgba, GLenum wrapOption,
-                     GLenum filterOption) {
+Texture2D::Texture2D(const std::filesystem::path& filePath, bool srgba,
+                     GLenum wrapOption, GLenum filterOption) {
     create(filePath, srgba, wrapOption, filterOption);
 }
 
-void Texture2D::create(std::string_view filePath, bool srgba, GLenum wrapOption,
-                       GLenum filterOption) {
+void Texture2D::create(const std::filesystem::path& filePath, bool srgba,
+                       GLenum wrapOption, GLenum filterOption) {
     mFilePath = filePath;
     stbi_set_flip_vertically_on_load(false);
     int            width, height, sourceChannels;
-    unsigned char* data
-      = stbi_load(filePath.data(), &width, &height, &sourceChannels, 4);
+    unsigned char* data = stbi_load(filePath.string().c_str(), &width, &height,
+                                    &sourceChannels, 4);
 
     if (!data) {
         std::cerr << "Error loading file " << filePath
@@ -59,18 +60,21 @@ void Texture2D::create(std::string_view filePath, bool srgba, GLenum wrapOption,
 }
 
 Texture2D Texture2D::fromAssetFile(const std::filesystem::path& imagePath,
-                                   UIProperties&                properties) {
+                                   UIProperties&                metaProperties,
+                                   const AssetManager&          assetManager) {
     return Texture2D{
         imagePath.string(),
-        properties.getOrCreate<UIProperty::Type::bool_type>("srgb", true),
+        metaProperties.getOrCreate<UIProperty::Type::bool_type>("srgb", true),
         // properties.getOrCreate<UIProperty::Type::wrap_type>("wrapping"),
         // properties.getOrCreate<UIProperty::Type::filter_type>("filtering")
     };
 }
 
-void Texture2D::updateFromNewAssetProperties(UIProperties& properties) {
-    bool useSRGB{ properties.getOrCreate<UIProperty::Type::bool_type>("srgb",
-                                                                      true) };
+void Texture2D::updateFromProperties(UIProperties&       properties,
+                                     const AssetManager& assetManager) {
+    bool useSRGB{ properties.getOrCreate<UIProperty::Type::bool_type>(
+      "srgb", mFormat == GL_SRGB8_ALPHA8) };
+
     if (useSRGB == (mFormat == GL_SRGB8_ALPHA8)) {
         return;
     }
@@ -78,8 +82,11 @@ void Texture2D::updateFromNewAssetProperties(UIProperties& properties) {
     create(mFilePath, useSRGB);
 }
 
-std::optional<JSON> Texture2D::optionalNewDataFileJSON() {
-    return std::nullopt;
+UIProperties Texture2D::assetSaveToMetadata(const std::filesystem::path& path) {
+    UIProperties metaProperties;
+    metaProperties.getOrCreate<UIProperty::Type::bool_type>(
+      "srgb", mFormat == GL_SRGB8_ALPHA8);
+    return metaProperties;
 }
 
 void Texture2D::bind(unsigned int unit) const {
@@ -87,7 +94,7 @@ void Texture2D::bind(unsigned int unit) const {
     glBindTexture(GL_TEXTURE_2D, mTEX);
 }
 
-const std::string& Texture2D::getFilePath() {
+const std::filesystem::path& Texture2D::getFilePath() const {
     return mFilePath;
 }
 

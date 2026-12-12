@@ -2,120 +2,158 @@
 #define ASSET_HPP
 
 #include "assetmetadata.hpp"
+#include "crossguid/guid.hpp"
 #include "nlohmann/json.hpp"
+#include "sharedref.hpp"
 #include "uiproperties.hpp"
+#include "uipropertybased.hpp"
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <type_traits>
+#include <utility>
+
+class AssetManager;
 
 template <typename T>
-concept UsesPropertyDrivenAssetData
-  = requires(T instance, UIProperties& properties) {
-        { T::fromAssetProperties(properties, properties) } -> std::same_as<T>;
+concept HasAssetStash = requires() { typename T::AssetStash; };
+
+template <typename T>
+concept AssetLoadable
+  = (HasAssetStash<T> && requires(const std::filesystem::path& path, UIProperties& metaProperties, const AssetManager& assetManager) {
         {
-            instance.updateFromNewAssetProperties(properties, properties)
-        } -> std::same_as<void>;
-        { instance.getDataPropertiesToSave() } -> std::same_as<UIProperties>;
-    };
+            T::fromAssetFile(path, metaProperties, assetManager)
+        } -> std::same_as<std::pair<T, typename T::AssetStash>>;
+    }) || (!HasAssetStash<T> && requires(const std::filesystem::path& path, UIProperties& metaProperties, const AssetManager& assetManager) {
+        {
+            T::fromAssetFile(path, metaProperties, assetManager)
+        } -> std::same_as<T>;
+    });
 
 template <typename T>
-concept UsesImmutableAssetData = requires(T instance, UIProperties& properties,
-                                          const std::filesystem::path& path) {
-    { T::fromAssetFile(path, properties) } -> std::same_as<T>;
-    { instance.updateFromNewAssetProperties(properties) } -> std::same_as<void>;
+concept CanReadProperties
+  = (HasAssetStash<T> && requires(T instance, UIProperties& properties, const AssetManager& assetManager) {
+        {
+            instance.updateFromProperties(properties, assetManager)
+        } -> std::same_as<typename T::AssetStash>;
+    }) || (!HasAssetStash<T> && requires(T instance, UIProperties& properties, const AssetManager& assetManager) {
+        {
+            instance.updateFromProperties(properties, assetManager)
+        } -> std::same_as<void>;
+    });
+
+template <typename T>
+concept AssetSaveable
+  = (HasAssetStash<T> && requires(T instance, const std::filesystem::path& path, T::AssetStash stash) {
+        {
+            instance.assetSaveToMetadata(path, stash)
+        } -> std::same_as<UIProperties>;
+    }) || (!HasAssetStash<T> && requires(T instance, const std::filesystem::path& path) {
+        { instance.assetSaveToMetadata(path) } -> std::same_as<UIProperties>;
+    });
+
+template <typename T>
+concept Assetable = AssetLoadable<T> && AssetSaveable<T>;
+
+struct EmptyStructWithReadProperties {
+    EmptyStructWithReadProperties() {
+    }
+    EmptyStructWithReadProperties(const JSON&) {
+    }
+    virtual void readProperties(UIProperties& properties) = 0;
 };
 
+struct EmptyStruct {};
+
 template <typename T>
-concept Assetable = UsesPropertyDrivenAssetData<T> || UsesImmutableAssetData<T>;
+struct AssetStashOrEmpty {
+    using type = EmptyStruct;
+};
+
+template <HasAssetStash T>
+struct AssetStashOrEmpty<T> {
+    using type = T::AssetStash;
+};
 
 template <Assetable T>
-class Asset {
+class Asset : public std::conditional_t<CanReadProperties<T>, UIPropertyBased,
+                                        EmptyStructWithReadProperties> {
 public:
-    static Asset fromFile(const std::filesystem::path& dataFilePath) {
-        AssetMetadata metadata{ AssetMetadata::fromFile(
+    Asset(Asset&&)            = default;
+    Asset& operator=(Asset&&) = default;
+
+    static std::optional<Asset>
+    fromFile(const std::filesystem::path& dataFilePath,
+             const AssetManager&          assetManager) {
+        // TODO make cleaner
+        std::optional<AssetMetadata> metadata{ AssetMetadata::fromFile(
           AssetMetadata::dataPathToMetadataPath(dataFilePath)) };
 
-        if constexpr (UsesPropertyDrivenAssetData<T>) {
-            std::ifstream dataFile{ dataFilePath };
-            UIProperties  dataProperties{ JSON::parse(dataFile) };
-            T             data{ T::fromAssetProperties(dataProperties,
-                                                       metadata.mUIProperties) };
-            return Asset{ std::move(metadata), std::move(dataProperties),
-                          std::move(data), dataFilePath };
+        if (!metadata) {
+            return std::nullopt;
         }
 
-        else if constexpr (UsesImmutableAssetData<T>) {
-            T data{ T::fromAssetFile(dataFilePath, metadata.mUIProperties) };
-            return Asset{ std::move(metadata), std::move(data), dataFilePath };
-        }
-    }
+        if constexpr (HasAssetStash<T>) {
+            std::pair<T, T::AssetStash> data{ T::fromAssetFile(
+              dataFilePath, (*metadata).mUIProperties, assetManager) };
+            typename T::AssetStash      stash{ std::move(data.second) };
 
-    /*
-    void renderProperties() {
-        if constexpr (UsesPropertyDrivesAssetData<T>) {
-            mDataProperties.render();
-            mMetadata.mUIProperties.render();
-            if (ImGui::Button("Update"))
-                mData.updateFromNewASsetProperties(mDataProperties,
-    mMetadata.mUIProperties);
-        }
-        else if constexpr (UsesImmutableAssetData<T>) {
-            mMetadata.mUIProperties.render();
-            if (ImGui::Button("Update"))
-                mData.updateFromNewASsetProperties(mMetadata.mUIProperties);
+            return Asset{ std::make_shared<T>(std::move(data.first)),
+                          dataFilePath, std::move(*metadata), assetManager,
+                          std::move(stash) };
+        } else {
+            // No stash, construct shared by forwarding args and create
+            SharedRef<T> data{ std::make_shared<T>(T::fromAssetFile(
+              dataFilePath, (*metadata).mUIProperties, assetManager)) };
+
+            return Asset{
+                data, dataFilePath, std::move(*metadata), assetManager, {}
+            };
         }
     }
-    */
 
-    ~Asset() noexcept {
-        if constexpr (UsesPropertyDrivenAssetData<T>) {
-            UIProperties savedDataProperties{ mData.getDataPropertiesToSave() };
-            std::ofstream file{ mPath };
-            file << std::setw(1) << savedDataProperties.toJSON();
+    void readProperties(UIProperties& properties) override {
+        if constexpr (CanReadProperties<T>) {
+            if constexpr (HasAssetStash<T>) {
+                mStash = mData->updateFromProperties(properties, mAssetManager);
+            } else {
+                mData->updateFromProperties(properties, mAssetManager);
+            }
         }
-        mMetadata.saveToFile();
-    }
-
-    Asset(Asset&&) = default;
-
-    const T& getData() const {
-        return mData;
     }
 
     const xg::Guid& getGuid() const {
         return mMetadata.getGuid();
     }
 
-private:
-    Asset(AssetMetadata&& metadata, UIProperties&& dataProperties, T&& data,
-          const std::filesystem::path& path)
-    requires UsesPropertyDrivenAssetData<T>
-    : mMetadata{ std::move(metadata) }
-    , mDataProperties{ std::move(dataProperties) }
-    , mData{ std::move(data) }
-    , mPath{ std::move(path) } {
-    }
-
-    Asset(AssetMetadata&& metadata, T&& data, const std::filesystem::path& path)
-    requires UsesImmutableAssetData<T>
-    : mMetadata{ std::move(metadata) }
-    , mData{ std::move(data) }
-    , mPath{ std::move(path) } {
+    void save() {
+        mMetadata.saveToFile();
     }
 
 private:
-    // For std::conditional_t below
-    struct Nothing {};
+    Asset(SharedRef<T> data, const std::filesystem::path& path,
+          AssetMetadata&& metadata, const AssetManager& assetManager,
+          AssetStashOrEmpty<T>::type&& stash)
+    : mData{ data }
+    , mPath{ path }
+    , mMetadata{ metadata }
+    , std::conditional_t<CanReadProperties<T>, UIPropertyBased,
+                         EmptyStructWithReadProperties>{ JSON::object() }
+    , mAssetManager{ assetManager }
+    , mStash{ std::move(stash) } {
+        if constexpr (CanReadProperties<T>) {
+            this->readOwnProperties();
+        }
+    }
+
+public:
+    SharedRef<T> mData;
 
 private:
-    AssetMetadata mMetadata;
-
-    // Only property driven assets should have properties
-    [[no_unique_address]] std::conditional_t<
-      UsesPropertyDrivenAssetData<T>, UIProperties, Nothing> mDataProperties;
-    T                                                        mData;
-    std::filesystem::path                                    mPath;
+    std::filesystem::path      mPath;
+    AssetMetadata              mMetadata;
+    AssetStashOrEmpty<T>::type mStash;
+    const AssetManager&        mAssetManager;
 };
 
 #endif

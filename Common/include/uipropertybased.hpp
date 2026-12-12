@@ -3,16 +3,20 @@
 
 #include "uiproperties.hpp"
 
+class AssetManager;
+
 class UIPropertyBased {
 public:
     UIPropertyBased(const JSON& propertyJSON);
     void         readOwnProperties();
-    virtual void renderUIProperties();
+    virtual void renderUIProperties(const AssetManager& assetManager);
     JSON         toJSON() const;
 
 private:
     UIProperties mUIProperties;
-    virtual void readProperties(UIProperties& properties) = 0;
+    virtual void readProperties(UIProperties&       properties,
+                                const AssetManager& assetManager)
+      = 0;
 };
 
 #endif

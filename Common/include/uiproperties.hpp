@@ -8,39 +8,30 @@
 #include <string_view>
 #include <vector>
 
+class AssetManager;
+
 class UIProperties {
 public:
     UIProperties(const JSON& json);
+    UIProperties() = default;
     JSON toJSON() const;
 
     template <UIProperty::Type TypeEnum>
-#define RETURN_TYPE \
-    std::variant_alternative_t<static_cast<size_t>(TypeEnum), UIPropertyVariant>
-    RETURN_TYPE& getOrCreate(const std::string& propertyName,
-                             const RETURN_TYPE& defaultValue) {
+    UIProperty::UnderlyingType<TypeEnum>&
+    getOrCreate(const std::string&                          propertyName,
+                const UIProperty::UnderlyingType<TypeEnum>& defaultValue) {
         return getOrCreateInternal<TypeEnum>(propertyName, &defaultValue);
     }
 
     template <UIProperty::Type TypeEnum>
-#define RETURN_TYPE \
-    std::variant_alternative_t<static_cast<size_t>(TypeEnum), UIPropertyVariant>
-    RETURN_TYPE& getOrCreate(const std::string& propertyName) {
+    UIProperty::UnderlyingType<TypeEnum>&
+    getOrCreate(const std::string& propertyName) {
         return getOrCreateInternal<TypeEnum>(propertyName, nullptr);
     }
 
-    void renderUI();
-    void removeUnused() {
-        for (auto it = mProperties.begin(); it != mProperties.end();) {
-            if (std::find(mAccessedProperties.begin(),
-                          mAccessedProperties.end(), it->first)
-                == mAccessedProperties.end()) {
-                it = mProperties.erase(it);
-            } else {
-                ++it;
-            }
-        }
-        mAccessedProperties.clear();
-    }
+    void renderUI(const AssetManager& assetManager);
+
+    void removeUnused();
 
 private:
     template <typename T, UIProperty::Type TypeEnum>
@@ -52,14 +43,15 @@ private:
     }
 
     template <UIProperty::Type TypeEnum>
-#define RETURN_TYPE \
-    std::variant_alternative_t<static_cast<size_t>(TypeEnum), UIPropertyVariant>
-    RETURN_TYPE& getOrCreateInternal(const std::string&       propertyName,
-                                     const RETURN_TYPE* const defaultValue
-                                     = nullptr) {
+    UIProperty::UnderlyingType<TypeEnum>&
+    getOrCreateInternal(const std::string& propertyName,
+                        const UIProperty::UnderlyingType<TypeEnum>* defaultValue
+                        = nullptr) {
         mAccessedProperties.push_back(propertyName);
         if (!mProperties.contains(propertyName)) {
-            add(propertyName, defaultValue ? *defaultValue : RETURN_TYPE{},
+            add(propertyName,
+                defaultValue ? *defaultValue
+                             : UIProperty::UnderlyingType<TypeEnum>{},
                 UIProperty::TypeTag<TypeEnum>{});
         }
         return mProperties.at(propertyName).get<TypeEnum>();

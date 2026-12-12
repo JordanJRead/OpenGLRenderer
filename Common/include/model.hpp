@@ -1,50 +1,33 @@
-#ifndef MODEL_H
-#define MODEL_H
+#ifndef MODEL_HPP
+#define MODEL_HPP
 
-#include "component.hpp"
-#include "glad/glad.h"
-#include "mesh.hpp"
-#include <memory>
-#include <nlohmann/json.hpp>
+#include "shadedmesh.hpp"
+#include "sharedref.hpp"
+#include <filesystem>
+#include <functional>
 #include <span>
-#include <string_view>
-#include <vector>
 
-struct aiMesh;
-struct aiNode;
-struct aiScene;
-class Mesh;
-namespace TextureTypes {
-    enum Type;
-}
+class AssetManager;
+class UIProperties;
 
-class Model : public Component {
-    friend class Mesh;
-
+class Model {
 public:
-    Model(const JSON& json = JSON::object());
-    const std::vector<Mesh>& getMeshes() const {
-        return mMeshes;
-    }
-    const std::span<const Mesh> getMeshes();
-    bool                        isValid() const {
-        return mIsValid;
-    }
+    struct AssetStash {
+        std::vector<xg::Guid> mShadedMeshGuids;
+    };
+
+    Model(std::span<SharedRef<ShadedMesh>> shadedMeshes);
+    static std::pair<Model, AssetStash>
+                 fromAssetFile(const std::filesystem::path& path,
+                               UIProperties&                metaProperties,
+                               const AssetManager&          assetManager);
+    AssetStash   updateFromProperties(UIProperties&       properties,
+                                      const AssetManager& assetManager);
+    UIProperties assetSaveToMetadata(const std::filesystem::path& path,
+                                     const AssetStash&            stash);
 
 private:
-    std::vector<Mesh>      mMeshes;
-    std::vector<Texture2D> mTextures;
-    std::string            mDirectory;
-    std::string            mObjPath;
-    bool                   mIsValid;
-
-    void             processNode(aiNode* mesh, const aiScene* scene);
-    void             processMesh(aiMesh* mesh, const aiScene* scene);
-    size_t           addTexture(std::string_view imagePath);
-    const Texture2D& getTexture(size_t             index,
-                                TextureTypes::Type textureType) const;
-
-    void readProperties(UIProperties& properties) override;
+    std::vector<SharedRef<ShadedMesh>> mShadedMeshes;
 };
 
 #endif

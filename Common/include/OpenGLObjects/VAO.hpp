@@ -8,21 +8,31 @@
 /// </summary>
 class VAO {
 public:
-	VAO() { glGenVertexArrays(1, &mID); }
-	~VAO() { if (mIsOwner) glDeleteVertexArrays(1, &mID); }
-	operator unsigned int() const { return mID; }
+    VAO() {
+        glGenVertexArrays(1, &mID);
+    }
+    ~VAO() {
+        if (mIsOwner)
+            glDeleteVertexArrays(1, &mID);
+    }
+    void bind() const {
+        glBindVertexArray(mID);
+    }
+    operator unsigned int() const {
+        return mID;
+    }
 
-	VAO(const VAO&) = delete;
-	VAO(VAO&& other) noexcept {
-		mID = other.mID;
-		other.mIsOwner = false;
-	}
-	VAO& operator=(const VAO&) = delete;
-	VAO& operator=(VAO&&) = delete;
+    VAO(const VAO&) = delete;
+    VAO(VAO&& other) noexcept {
+        mID            = other.mID;
+        other.mIsOwner = false;
+    }
+    VAO& operator=(const VAO&) = delete;
+    VAO& operator=(VAO&&)      = delete;
 
 private:
-	unsigned int mID;
-	bool mIsOwner{ true };
+    unsigned int mID;
+    bool         mIsOwner{ true };
 };
 
 #endif

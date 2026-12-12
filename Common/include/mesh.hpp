@@ -1,28 +1,41 @@
-#ifndef MESH_H
-#define MESH_H
+#ifndef MESH_HPP
+#define MESH_HPP
 
-#include "material.hpp"
-#include "vertexarray.hpp"
-#include <vector>
-#include <array>
-#include "texture2d.hpp"
-#include "texturetypes.hpp"
-#include "transform.hpp"
+#include "OpenGLObjects/BUF.hpp"
+#include "OpenGLObjects/VAO.hpp"
+#include <filesystem>
+#include <span>
 
-class Model;
+class AssetManager;
+class UIProperties;
 
 class Mesh {
 public:
-	Mesh(const std::vector<float>& vertexData, const std::vector<unsigned int>& indices, const std::vector<int>& vertexLayout, const Material& material, bool hasTexCoords);
-	const Material& getMaterial() const { return mMaterial; }
-	bool hasTexCoords() const { return mHasTexCoords; }
-	const VertexArray& getVertexArray() const { return mVertexArray; }
-	std::array<const Texture2D*, TextureTypes::max> getTextures(const Model& parentModel) const;
+    Mesh(Mesh&&) = default;
+
+    static Mesh fromAssetFile(const std::filesystem::path& filePath,
+                              const UIProperties&          metaProperties,
+                              const AssetManager&          assetManager);
+    Mesh(const std::filesystem::path& filePath);
+    UIProperties assetSaveToMetadata(const std::filesystem::path& path);
+    void         bindVertexArray() const;
+    size_t       getIndexCount() const;
+
+    Mesh& operator=(Mesh&&) noexcept = default;
+
+    void create(std::span<const float>        vertexData,
+                std::span<const unsigned int> vertexIndices,
+                std::span<const int>          vertexAttributeCounts);
+
+    Mesh(std::span<const float>        vertexData,
+         std::span<const unsigned int> vertexIndices,
+         std::span<const int>          vertexAttributeCounts);
 
 private:
-	Material mMaterial;
-	VertexArray mVertexArray;
-	bool mHasTexCoords;
+    VAO    mVAO;
+    BUF    mVBO;
+    BUF    mIBO;
+    size_t mIndexCount;
 };
 
 #endif

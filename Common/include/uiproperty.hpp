@@ -1,19 +1,21 @@
 #ifndef UI_PROPERTY_H
 #define UI_PROPERTY_H
 
+#include "crossguid/guid.hpp"
 #include "glm/glm.hpp"
 #include "nlohmann/json.hpp"
-#include <memory>
-#include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <variant>
-
-using UIPropertyVariant = std::variant<bool, glm::vec3, glm::vec3, double, int,
-                                       std::string, glm::vec3, glm::vec4>;
+#include <vector>
 
 class UIProperty {
 public:
+    using Variant
+      = std::variant<bool, glm::vec3, glm::vec3, double, int, std::string,
+                     glm::vec3, glm::vec4, std::vector<UIProperty>, xg::Guid,
+                     xg::Guid, xg::Guid, xg::Guid, xg::Guid>;
+
     enum class Type {
         bool_type,
         colour_type,
@@ -22,47 +24,54 @@ public:
         int_type,
         string_type,
         vec3_type,
-        vec4_type
+        vec4_type,
+        list_type,
+        texture_asset_type,
+        mesh_asset_type,
+        material_asset_type,
+        shaded_mesh_asset_type,
+        model_asset_type,
+        max
     };
+
+    template <Type TypeEnum>
+    using UnderlyingType
+      = std::variant_alternative_t<(size_t)TypeEnum, Variant>;
+
+    static_assert((size_t)(Type::max)
+                  == std::variant_size_v<UIProperty::Variant>);
 
     template <Type type>
     struct TypeTag {};
 
-    template <typename T, Type TypeEnum>
-    UIProperty(const T& value, TypeTag<TypeEnum>) {
-        constexpr int index = static_cast<size_t>(TypeEnum);
-        using UnderlyingType
-          = std::variant_alternative_t<index, UIPropertyVariant>;
-        static_assert(std::is_same_v<T, UnderlyingType>,
-                      "UIPROPERTY::UIPROPERTY ERROR: Invalid type "
-                      "of value given to constructor");
-        mValue.emplace<index>(value);
-    }
-
-    Type getType() const {
-        return (Type)(mValue.index());
+    template <Type TypeEnum>
+    void initialize(const UnderlyingType<TypeEnum>& value, TypeTag<TypeEnum>) {
+        mValue.emplace<(size_t)TypeEnum>(value);
     }
 
     template <Type TypeEnum>
-    std::variant_alternative_t<static_cast<size_t>(TypeEnum),
-                               UIPropertyVariant>&
-    get() {
+    void initialize(UnderlyingType<TypeEnum>&& value, TypeTag<TypeEnum>) {
+        mValue.emplace<(size_t)TypeEnum>(std::move(value));
+    }
+
+    UIProperty(const JSON& json);
+
+    JSON toJSON() const;
+
+    Type getType() const;
+
+    template <Type TypeEnum>
+    UnderlyingType<TypeEnum>& get() {
         return std::get<static_cast<size_t>(TypeEnum)>(mValue);
     }
+
     template <Type TypeEnum>
-    const std::variant_alternative_t<static_cast<size_t>(TypeEnum),
-                                     UIPropertyVariant>&
-    get() const {
+    const UnderlyingType<TypeEnum>& get() const {
         return std::get<static_cast<size_t>(TypeEnum)>(mValue);
     }
 
 private:
-    UIPropertyVariant mValue;
-
-    void checkType(Type type) const {
-        if (getType() != type)
-            throw std::runtime_error("Invalid property type access!");
-    }
+    UIProperty::Variant mValue;
 };
 
 #endif

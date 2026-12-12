@@ -1,4 +1,5 @@
 #include "component.hpp"
+#include "assetmanager.hpp"
 #include "imgui/imgui.h"
 
 Component::Component(std::string_view componentName, const JSON& json,
@@ -12,9 +13,9 @@ std::string_view Component::getName() const {
     return mComponentName;
 }
 
-void Component::renderUIProperties() {
+void Component::renderUIProperties(const AssetManager& assetManager) {
     ImGui::SeparatorText(mComponentName.c_str());
-    UIPropertyBased::renderUIProperties();
+    UIPropertyBased::renderUIProperties(assetManager);
 }
 
 bool Component::isScript() const {

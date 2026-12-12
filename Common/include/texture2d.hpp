@@ -5,8 +5,8 @@
 #include "uiproperties.hpp"
 #include <filesystem>
 #include <optional>
-#include <string>
-#include <string_view>
+
+class AssetManager;
 
 class Texture2D {
 public:
@@ -30,14 +30,17 @@ public:
     /// space</param> <param name="wrapOption">The texture wrapping
     /// option</param> <param name="filterOption">The texture filtering
     /// option</param>
-    Texture2D(std::string_view filePath, bool srgba = true,
+    Texture2D(const std::filesystem::path& filePath, bool srgba = true,
               GLenum wrapOption = GL_REPEAT, GLenum filterOption = GL_NEAREST);
 
-    static Texture2D fromAssetFile(const std::filesystem::path&, UIProperties&);
+    static Texture2D fromAssetFile(const std::filesystem::path& filePath,
+                                   UIProperties&                metaProperties,
+                                   const AssetManager&          assetManager);
 
-    void updateFromNewAssetProperties(UIProperties& properties);
+    void updateFromProperties(UIProperties&       properties,
+                              const AssetManager& assetManager);
 
-    static std::optional<JSON> optionalNewDataFileJSON();
+    UIProperties assetSaveToMetadata(const std::filesystem::path& path);
 
     /// <summary>
     /// Binds this texture to a specific texture unit
@@ -49,7 +52,7 @@ public:
     /// Gets the file path of the image this texture was loaded from. Returns
     /// the empty string if this texture was not loaded from an image file
     /// </summary>
-    const std::string& getFilePath();
+    const std::filesystem::path& getFilePath() const;
 
     void resize(int width, int height) const;
 
@@ -66,12 +69,12 @@ public:
     }
 
 private:
-    TEX         mTEX;
-    std::string mFilePath;
-    GLenum      mFormat;
+    TEX                   mTEX;
+    std::filesystem::path mFilePath;
+    GLenum                mFormat;
 
 private:
-    void create(std::string_view filePath, bool srgba = true,
+    void create(const std::filesystem::path& filePath, bool srgba = true,
                 GLenum wrapOption   = GL_REPEAT,
                 GLenum filterOption = GL_NEAREST);
 };

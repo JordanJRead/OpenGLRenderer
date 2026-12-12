@@ -1,40 +1,34 @@
 #include "assetmanager.hpp"
+#include "imgui/imgui.h"
+#include <functional>
 #include <iostream>
 #include <memory>
 
-AssetManager& AssetManager::instance() {
-    static AssetManager assetManager;
-    return assetManager;
-}
-
-const Texture2D& AssetManager::fetchTexture(const xg::Guid& guid) const {
-    const auto& foundTexture{ mTextures.find(guid) };
-    if (foundTexture != mTextures.end()) {
-        return foundTexture->second->getData();
-    }
-    return mErrorTexture;
-}
+// void AssetManager::renderTextureSelector(xg::Guid* outGuid, void* uiState) {
+//     const Texture2D& texture{ getTexture(*outGuid) };
+//     std::string      fileName{ texture.getFilePath().stem().string() };
+//     ImGuiID          id      = ImGui::GetID(uiState);
+//     ImGuiStorage*    storage = ImGui::GetStateStorage();
+//     if (!storage) {
+//         std::cerr << "ERROR: AssetManager::renderTextureSelector: ImGui "
+//                      "storage object is nullptr!\n";
+//         return;
+//     }
+//     bool isOpen{ storage->GetBoolRef(id, false) };
+//     ImGui::LabelText(outGuid->str().c_str(), "");
+//     if (isOpen) {
+//         // TODO popup with all loaded textures, scrolling, search bar
+//     }
+// }
 
 void AssetManager::loadFromDirectory(const std::filesystem::path& directory) {
-    // TODO recursive
     for (const auto& item : std::filesystem::directory_iterator{ directory }) {
         if (item.path().has_extension()) {
             const auto& extension{ item.path().extension() };
-            if (sTextureExtensions.count(extension)) {
-                std::filesystem::path metaPath{
-                    AssetMetadata::dataPathToMetadataPath(item.path())
-                };
-                if (!std::filesystem::is_regular_file(metaPath)) {
-                    std::cerr << "Could not find asset meta file " << metaPath
-                              << "; this asset must be imported to use!\n";
-                } else {
-                    std::unique_ptr<Asset<Texture2D>> asset{
-                        std::make_unique<Asset<Texture2D>>(
-                          Asset<Texture2D>::fromFile(item.path()))
-                    };
-                    mTextures.emplace(asset->getGuid(), std::move(asset));
-                }
-            }
+            tryLoadDirectoryItemAsAllAssets(
+              item, extension,
+              std::make_index_sequence<(size_t)AssetManager::Type::max>{});
+
         } else if (item.is_directory()
                    && item.path().stem().string()[0] != '.') {
             loadFromDirectory(item.path());

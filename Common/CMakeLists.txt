@@ -23,6 +23,9 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/graeme-hill/crossguid.git
     GIT_TAG ca1bf4b810e2d188d04cb6286f957008ee1b7681
     GIT_SHALLOW TRUE
+    PATCH_COMMAND ${CMAKE_COMMAND} -E echo "#include <cstdint>" > patched_guid.hpp
+          COMMAND ${CMAKE_COMMAND} -E cat include/crossguid/guid.hpp >> patched_guid.hpp
+          COMMAND ${CMAKE_COMMAND} -E rename patched_guid.hpp include/crossguid/guid.hpp
 )
 
 FetchContent_MakeAvailable(crossguid)
@@ -36,6 +39,7 @@ set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "Disable tests" FORCE)
 set(ASSIMP_BUILD_ASSIMP_TOOLS OFF CACHE BOOL "Disable tools" FORCE)
 set(ASSIMP_INSTALL OFF CACHE BOOL "Disable install targets" FORCE)
 set(HUNTER_ENABLED OFF CACHE BOOL "Disable Hunter package manager" FORCE)
+set(ASSIMP_WARNINGS_AS_ERRORS OFF CACHE BOOL "" FORCE)
 
 FetchContent_Declare(
     assimp

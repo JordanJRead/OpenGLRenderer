@@ -1,11 +1,12 @@
 #include "assetmetadata.hpp"
 #include <fstream>
 
-AssetMetadata
+std::optional<AssetMetadata>
 AssetMetadata::fromFile(const std::filesystem::path& metadataFilePath) {
     std::ifstream file{ metadataFilePath };
 
     if (!file.is_open()) {
+        return std::nullopt;
         // Create new metadata file
         AssetMetadata newMetadata{ xg::newGuid(), JSON::object(),
                                    metadataFilePath };

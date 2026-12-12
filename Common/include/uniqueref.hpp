@@ -7,6 +7,10 @@
 template <typename T>
 class UniqueRef {
 public:
+    // TODO make ctors static and return an optional???
+    // (for the case of being given a null uniqueptr). Also remove reassign, the
+    // user can just use mose assigment (if it isnt here by default, it's
+    // trivial to implement)
     UniqueRef(std::unique_ptr<T>&& ptr) : mData{ std::move(ptr) } {
         checkInvariant();
     }

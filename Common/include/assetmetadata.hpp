@@ -4,10 +4,11 @@
 #include "crossguid/guid.hpp"
 #include "uiproperties.hpp"
 #include <filesystem>
+#include <optional>
 
 class AssetMetadata {
 public:
-    static AssetMetadata
+    static std::optional<AssetMetadata>
          fromFile(const std::filesystem::path& metadataFilePath);
     void saveToFile() const;
     void saveToFile(const std::filesystem::path& targetMetadataFilePath) const;
