@@ -8,3 +8,8 @@ TODO:
     - Directory panel
     - Asset selector from UI
     - Incorperate assets into current component / rendering system
+  - Rendering / material / shader system
+  - Animations
+  - Game runner (in editor)
+    - Make sure assets and script properties aren't saved?
+  - Game compiler / standalone runner
