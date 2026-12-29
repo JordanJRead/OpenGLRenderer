@@ -1,6 +1,7 @@
 TODO:
   - Rename / clean up editablepropert(y|ies)
   - Assets
+    - Asset / AssetManager classes
     - Registery file
     - Importer
     - Maybe a viewer to make sure it works
