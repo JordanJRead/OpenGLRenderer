@@ -11,7 +11,7 @@
 
 using EditableVariant_t = std::variant<bool, glm::vec3, glm::vec3, double, int, std::string, glm::vec3, glm::vec4>;
 
-class EditableProperty {
+class UIProperty {
 public:
 
 	enum class Type {
@@ -29,10 +29,10 @@ public:
 	struct TypeTag {};
 
 	template <typename T, Type TypeEnum>
-	EditableProperty(const T& value, TypeTag<TypeEnum>) {
+	UIProperty(const T& value, TypeTag<TypeEnum>) {
 		constexpr int index = static_cast<size_t>(TypeEnum);
 		using UnderlyingType = std::variant_alternative_t<index, EditableVariant_t>;
-		static_assert(std::is_same_v<T, UnderlyingType>, "EDITABLEPROPERTY::EDITABLEPROPERTY ERROR: Invalid type of value given to constructor");
+		static_assert(std::is_same_v<T, UnderlyingType>, "UIPROPERTY::UIPROPERTY ERROR: Invalid type of value given to constructor");
 		mValue.emplace<index>(value);
 		mType = TypeEnum; // just call variant.getindex or something?
 	}

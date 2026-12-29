@@ -3,7 +3,7 @@
 #include <array>
 #include <stdexcept>
 
-PointLight::PointLight(EditableProperties& properties) {
+PointLight::PointLight(UIProperties& properties) {
     mColour
-      = properties.getOrCreate<EditableProperty::Type::colour_type>("colour");
+      = properties.getOrCreate<UIProperty::Type::colour_type>("colour");
 }

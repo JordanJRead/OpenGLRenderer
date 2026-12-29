@@ -4,7 +4,7 @@
 #include "nlohmann/json.hpp"
 #include <string_view>
 
-class EditableProperties;
+class UIProperties;
 class Script;
 
 class ComponentI {
@@ -13,7 +13,7 @@ public:
     virtual JSON                      toJSON() const        = 0;
     virtual std::string               getName() const       = 0;
     virtual Script*                   asScript()            = 0;
-    virtual const EditableProperties& getProperties() const = 0;
+    virtual const UIProperties& getProperties() const = 0;
 
     virtual ~ComponentI() = default;
 };

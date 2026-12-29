@@ -8,9 +8,9 @@
 #include <stdexcept>
 #include <string>
 
-Model::Model(EditableProperties& properties) {
+Model::Model(UIProperties& properties) {
     std::string objPath{
-        properties.getOrCreate<EditableProperty::Type::string_type>(
+        properties.getOrCreate<UIProperty::Type::string_type>(
           "objPath")
     };
     if (objPath == "") {

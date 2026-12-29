@@ -2,7 +2,7 @@
 #define SCENE_OBJECT_COMPONENT_H
 
 #include "componenti.hpp"
-#include "editableproperties.hpp"
+#include "uiproperties.hpp"
 #include "imgui/imgui.h"
 #include "typename.hpp"
 #include <nlohmann/json.hpp>
@@ -13,12 +13,12 @@
 class Script;
 
 template <typename T>
-concept Componentable = std::constructible_from<T, EditableProperties&>;
+concept Componentable = std::constructible_from<T, UIProperties&>;
 
 template <Componentable T>
 class Component : public ComponentI {
 public:
-    Component(const EditableProperties& properties)
+    Component(const UIProperties& properties)
     : mUIProperties{ properties }, mData{ mUIProperties } {
         mName = TypeName::getTypeName<T>();
     }
@@ -51,12 +51,12 @@ public:
         }
     }
 
-    const EditableProperties& getProperties() const override {
+    const UIProperties& getProperties() const override {
         return mUIProperties;
     }
 
 public:
-    EditableProperties mUIProperties;
+    UIProperties mUIProperties;
     T                  mData;
 
 private:

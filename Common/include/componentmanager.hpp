@@ -15,7 +15,7 @@
 #include <string>
 #include <thread>
 
-class EditableProperties;
+class UIProperties;
 class ComponentI;
 struct GLFWwindow;
 
@@ -27,11 +27,11 @@ public:
 
     std::unique_ptr<ComponentI>
     createComponentFromName(std::string_view          componentTypeName,
-                            const EditableProperties& properties);
+                            const UIProperties& properties);
 
     template <Componentable ComponentType>
     std::unique_ptr<ComponentI>
-    createComponent(const EditableProperties& properties) {
+    createComponent(const UIProperties& properties) {
         return createComponentFromName(type_name<ComponentType>(), properties);
     }
 
@@ -48,11 +48,11 @@ private:
     void listenForScriptsUpdate(std::stop_token stop_token);
 
     std::map<std::string, std::function<std::unique_ptr<ComponentI>(
-                            const EditableProperties& properties)>>
+                            const UIProperties& properties)>>
       mStaticComponentFactories;
 
     std::map<std::string, std::function<std::unique_ptr<ComponentI>(
-                            const EditableProperties& properties)>>
+                            const UIProperties& properties)>>
       mDynamicComponentFactories;
 
     HMODULE    mLibraryHandle{ nullptr };
@@ -84,13 +84,13 @@ public:
         Iterator(ComponentManager*                                 owner,
                  std::map<std::string,
                           std::function<std::unique_ptr<ComponentI>(
-                            const EditableProperties&)>>::iterator iterator,
+                            const UIProperties&)>>::iterator iterator,
                  bool                                              inStatic);
 
         ComponentManager* mOwner;
         bool              mInStaticNames{ true };
         std::map<std::string, std::function<std::unique_ptr<ComponentI>(
-                                const EditableProperties&)>>::iterator
+                                const UIProperties&)>>::iterator
           mMapIterator;
     };
 };

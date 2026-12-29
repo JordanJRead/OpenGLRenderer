@@ -58,7 +58,7 @@ public:
         }
         mComponents.emplace_back(
           ComponentManager::instance().createComponent<ComponentType>(
-            EditableProperties{}));
+            UIProperties{}));
         return true;
     }
 

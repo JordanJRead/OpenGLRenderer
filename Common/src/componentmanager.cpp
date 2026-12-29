@@ -3,7 +3,7 @@
 #include "GLFW/glfw3.h"
 #include "debugdefines.hpp"
 #include "directories.hpp"
-#include "editableproperties.hpp"
+#include "uiproperties.hpp"
 #include "model.hpp"
 #include "pointlight.hpp"
 #include "script.hpp"
@@ -18,7 +18,7 @@
 
 template <typename T>
 std::unique_ptr<ComponentI>
-createFromProperties(const EditableProperties& properties) {
+createFromProperties(const UIProperties& properties) {
     return std::make_unique<Component<T>>(properties);
 }
 
@@ -146,7 +146,7 @@ void ComponentManager::loadScripts(
 
 extern "C" __declspec(dllexport) ComponentI* create)"
                       << className
-                      << R"((const EditableProperties& properties) {
+                      << R"((const UIProperties& properties) {
 	return new Component<)"
                       << className << R"(>)" << R"({ properties };
 }
@@ -207,7 +207,7 @@ extern "C" __declspec(dllexport) ComponentI* create)"
 
     // Load scripts
     typedef ComponentI* (*ScriptFactoryFunc)(
-      const EditableProperties& properties);
+      const UIProperties& properties);
 
     mDynamicComponentFactories.clear();
     for (const std::filesystem::path& headerPath : headerPaths) {
@@ -221,7 +221,7 @@ extern "C" __declspec(dllexport) ComponentI* create)"
             continue;
         }
         mDynamicComponentFactories[headerPath.stem().string()]
-          = [factory](const EditableProperties& properties) {
+          = [factory](const UIProperties& properties) {
                 return std::unique_ptr<ComponentI>(factory(properties));
             };
     }
@@ -238,7 +238,7 @@ extern "C" __declspec(dllexport) ComponentI* create)"
 
 std::unique_ptr<ComponentI> ComponentManager::createComponentFromName(
   std::string_view          componentTypeNameView,
-  const EditableProperties& properties) {
+  const UIProperties& properties) {
     std::string componentTypeName{ componentTypeNameView };
     // Static
     if (mStaticComponentFactories.contains(componentTypeName)) {
@@ -299,7 +299,7 @@ bool ComponentManager::Iterator::operator!=(const Iterator& other) const {
 ComponentManager::Iterator::Iterator(
   ComponentManager*                                              owner,
   std::map<std::string, std::function<std::unique_ptr<ComponentI>(
-                          const EditableProperties&)>>::iterator iterator,
+                          const UIProperties&)>>::iterator iterator,
   bool                                                           inStatic)
 : mOwner{ owner }, mMapIterator{ iterator }, mInStaticNames{ inStatic } {
 }

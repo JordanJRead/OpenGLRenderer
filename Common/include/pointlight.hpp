@@ -7,7 +7,7 @@
 
 class PointLight {
 public:
-    PointLight(EditableProperties& properties);
+    PointLight(UIProperties& properties);
     glm::vec3 mColour;
 };
 

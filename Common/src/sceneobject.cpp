@@ -34,7 +34,7 @@ SceneObject::SceneObject(const JSON& json, SceneObject* parent)
     JSON components = json.at("components");
     for (const auto& item : components.items()) {
         std::string                 componentName{ item.key() };
-        EditableProperties          properties{ item.value() };
+        UIProperties          properties{ item.value() };
         std::unique_ptr<ComponentI> component{
             ComponentManager::instance().createComponentFromName(componentName,
                                                                  properties)
@@ -110,7 +110,7 @@ bool SceneObject::addComponentFromName(std::string_view componentTypeName) {
     }
     std::unique_ptr<ComponentI> component{
         ComponentManager::instance().createComponentFromName(
-          componentTypeName, EditableProperties{}),
+          componentTypeName, UIProperties{}),
     };
     if (component) {
         mComponents.emplace_back(std::move(component));

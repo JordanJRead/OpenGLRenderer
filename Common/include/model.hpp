@@ -22,7 +22,7 @@ class Model {
     friend class Mesh;
 
 public:
-    Model(EditableProperties& properties);
+    Model(UIProperties& properties);
     const std::vector<Mesh>& getMeshes() const {
         return mMeshes;
     }
