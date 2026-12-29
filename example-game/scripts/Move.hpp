@@ -6,13 +6,13 @@
 
 class Move : public Script {
 public:
-    Move(const void* json);
-    void create(EditableProperties& properties) override;
+    Move(EditableProperties& properties);
     void update(float deltaTime, SceneObject& sceneObject) override;
 
 private:
     float mSpeed;
     bool mIsUp;
+    bool mTest;
 };
 
 #endif

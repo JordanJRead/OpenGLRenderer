@@ -1,36 +1,69 @@
 #ifndef SCENE_OBJECT_COMPONENT_H
 #define SCENE_OBJECT_COMPONENT_H
 
+#include "componenti.hpp"
 #include "editableproperties.hpp"
 #include "imgui/imgui.h"
+#include "typename.hpp"
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
-class Component {
+class Script;
+
+template <typename T>
+concept Componentable = std::constructible_from<T, EditableProperties&>;
+
+template <Componentable T>
+class Component : public ComponentI {
 public:
-    Component(std::string_view componentName);
+    Component(const EditableProperties& properties)
+    : mUIProperties{ properties }, mData{ mUIProperties } {
+        mName = TypeName::getTypeName<T>();
+    }
 
-    virtual void renderUIProperties();
+    void renderUIProperties() override {
+        ImGui::SeparatorText(mName.c_str());
+        mUIProperties.renderUI();
+        ImGui::PushID(this);
+        if (ImGui::Button("Update")) {
+            ImGui::PopID();
+            mData = T{ mUIProperties };
+        } else {
+            ImGui::PopID();
+        }
+    }
 
-    JSON toJSON() const;
+    JSON toJSON() const override {
+        return mUIProperties.toJSON();
+    }
 
-    std::string_view getName() const;
+    std::string getName() const override {
+        return mName;
+    }
 
-    bool isScript() const;
+    Script* asScript() override {
+        if constexpr (std::is_base_of_v<Script, T>) {
+            return static_cast<Script*>(&mData);
+        } else {
+            return nullptr;
+        }
+    }
 
-    virtual ~Component();
+    const EditableProperties& getProperties() const override {
+        return mUIProperties;
+    }
 
-protected:
-    virtual void setJSONAndCreate(const JSON& json) final;
-    bool         mIsScript{ false };
+public:
+    EditableProperties mUIProperties;
+    T                  mData;
 
 private:
-    EditableProperties mInitialProperties;
-    EditableProperties mEditableProperties;
-    std::string        mComponentName;
+    std::string mName;
 
-    virtual void create(EditableProperties& properties) = 0;
+private:
+    Component(void* data);
 };
 
 #endif

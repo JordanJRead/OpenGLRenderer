@@ -12,6 +12,10 @@ using Type = EditableProperty::Type;
 template <Type TypeEnum>
 using TypeTag = EditableProperty::TypeTag<TypeEnum>;
 
+EditableProperties::EditableProperties(const JSON& json) {
+    create(json);
+}
+
 void EditableProperties::create(const JSON& json) {
     mProperties.clear();
     mAccessedProperties.clear();

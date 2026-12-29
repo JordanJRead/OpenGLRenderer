@@ -2,14 +2,13 @@
 #define SCRIPT_HPP
 
 #include "component.hpp"
-#include <string_view>
 #include "nlohmann/json.hpp"
+#include <string_view>
 
 class SceneObject;
 
-class Script : public Component {
+class Script {
 public:
-    Script(std::string_view scriptName);
     virtual void update(float deltaTime, SceneObject& sceneObject) = 0;
 };
 
