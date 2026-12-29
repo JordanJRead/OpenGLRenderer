@@ -1,7 +1,9 @@
 #include "componentmanager.hpp"
 #define GLFW_INCLUDE_NONE
 #include "GLFW/glfw3.h"
+#include "debugdefines.hpp"
 #include "directories.hpp"
+#include "editableproperties.hpp"
 #include "model.hpp"
 #include "pointlight.hpp"
 #include "script.hpp"
@@ -15,8 +17,9 @@
 #include <optional>
 
 template <typename T>
-std::unique_ptr<Component> createFromJSON(const JSON& json) {
-    return std::make_unique<T>(json);
+std::unique_ptr<ComponentI>
+createFromProperties(const EditableProperties& properties) {
+    return std::make_unique<Component<T>>(properties);
 }
 
 ComponentManager& ComponentManager::instance() {
@@ -100,8 +103,8 @@ bool ComponentManager::shouldLoadScripts(GLFWwindow* window) {
 ComponentManager::ComponentManager()
 : mListenerThread{ std::bind_front(&ComponentManager::listenForScriptsUpdate,
                                    this) } {
-    mStaticComponentFactories["Model"]      = createFromJSON<Model>;
-    mStaticComponentFactories["PointLight"] = createFromJSON<PointLight>;
+    mStaticComponentFactories["Model"]      = createFromProperties<Model>;
+    mStaticComponentFactories["PointLight"] = createFromProperties<PointLight>;
 }
 
 std::vector<std::filesystem::path>
@@ -136,14 +139,16 @@ void ComponentManager::loadScripts(
     for (const std::filesystem::path& headerPath : headerPaths) {
         // '1 + ' is to skip the first newline of this string literal
         // (increment const char*)
+        std::string className{ headerPath.stem().string() };
         factoriesFile << 1 + R"(
 #include )" << headerPath
                       << R"(
 
-extern "C" __declspec(dllexport) Script* create)"
-                      << headerPath.stem().string() << R"((const void* json) {
-	return new )" << headerPath.stem().string()
-                      << R"((json);
+extern "C" __declspec(dllexport) ComponentI* create)"
+                      << className
+                      << R"((const EditableProperties& properties) {
+	return new Component<)"
+                      << className << R"(>)" << R"({ properties };
 }
 		)";
 
@@ -155,7 +160,8 @@ extern "C" __declspec(dllexport) Script* create)"
     std::filesystem::path batPath{ Directories::gameDirectoryPath
                                    / Directories::gameRelScriptInternalPath
                                    / "build.bat" };
-    std::string           command = "cmd /c \"" + batPath.string() + "\"";
+    std::string           command = "cmd /c \"" + batPath.string() + "\" ";
+    command += DebugDefines::msvcConfigName;
 
     std::filesystem::path programDir = std::filesystem::current_path();
     std::filesystem::current_path(batPath.parent_path());
@@ -175,6 +181,7 @@ extern "C" __declspec(dllexport) Script* create)"
     auto                  curr = std::filesystem::current_path();
     std::filesystem::path dllDirectoryPath{ timestamp };
     std::filesystem::create_directory(dllDirectoryPath);
+
     std::filesystem::copy(Directories::gameDirectoryPath
                             / Directories::gameRelScriptInternalPath / "build"
                             / "Debug",
@@ -199,7 +206,9 @@ extern "C" __declspec(dllexport) Script* create)"
     imGuiContextFunc(ImGui::GetCurrentContext());
 
     // Load scripts
-    typedef Script* (*ScriptFactoryFunc)(const void* json);
+    typedef ComponentI* (*ScriptFactoryFunc)(
+      const EditableProperties& properties);
+
     mDynamicComponentFactories.clear();
     for (const std::filesystem::path& headerPath : headerPaths) {
         std::string funcName{ "create" };
@@ -212,8 +221,8 @@ extern "C" __declspec(dllexport) Script* create)"
             continue;
         }
         mDynamicComponentFactories[headerPath.stem().string()]
-          = [factory](const JSON& json) {
-                return std::unique_ptr<Component>(factory(&json));
+          = [factory](const EditableProperties& properties) {
+                return std::unique_ptr<ComponentI>(factory(properties));
             };
     }
 
@@ -227,20 +236,22 @@ extern "C" __declspec(dllexport) Script* create)"
     SetCursor(prevCursor);
 }
 
-std::unique_ptr<Component> ComponentManager::createComponentFromName(
-  std::string_view componentTypeNameView, const JSON* const json) {
+std::unique_ptr<ComponentI> ComponentManager::createComponentFromName(
+  std::string_view          componentTypeNameView,
+  const EditableProperties& properties) {
     std::string componentTypeName{ componentTypeNameView };
     // Static
     if (mStaticComponentFactories.contains(componentTypeName)) {
         auto& func = mStaticComponentFactories.at(componentTypeName);
-        return func(*json);
+        return func(properties);
     }
 
     // Dynamic
     if (mDynamicComponentFactories.contains(componentTypeName)) {
-        return mDynamicComponentFactories.at(componentTypeName)(*json);
+        return mDynamicComponentFactories.at(componentTypeName)(properties);
     }
-    std::cerr << "ERROR: Could not load component " << componentTypeName
+
+    std::cerr << "ERROR: Could not create component " << componentTypeName
               << "\n";
     return nullptr;
 }
@@ -286,10 +297,9 @@ bool ComponentManager::Iterator::operator!=(const Iterator& other) const {
 }
 
 ComponentManager::Iterator::Iterator(
-  ComponentManager* owner,
-  std::map<std::string,
-           std::function<std::unique_ptr<Component>(const JSON&)>>::iterator
-       iterator,
-  bool inStatic)
+  ComponentManager*                                              owner,
+  std::map<std::string, std::function<std::unique_ptr<ComponentI>(
+                          const EditableProperties&)>>::iterator iterator,
+  bool                                                           inStatic)
 : mOwner{ owner }, mMapIterator{ iterator }, mInStaticNames{ inStatic } {
 }

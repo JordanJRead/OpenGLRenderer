@@ -10,6 +10,8 @@
 
 class EditableProperties {
 public:
+    EditableProperties() {};
+    EditableProperties(const JSON& json);
     void create(const JSON& json);
     JSON toJSON() const;
 

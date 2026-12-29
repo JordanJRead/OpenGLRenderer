@@ -33,11 +33,11 @@ SceneObject::SceneObject(const JSON& json, SceneObject* parent)
     mName           = json.at("name");
     JSON components = json.at("components");
     for (const auto& item : components.items()) {
-        std::string                componentName{ item.key() };
-        JSON                       componentJSON = item.value();
-        std::unique_ptr<Component> component{
+        std::string                 componentName{ item.key() };
+        EditableProperties          properties{ item.value() };
+        std::unique_ptr<ComponentI> component{
             ComponentManager::instance().createComponentFromName(componentName,
-                                                                 &componentJSON)
+                                                                 properties)
         };
         if (component) {
             mComponents.emplace_back(std::move(component));
@@ -55,9 +55,11 @@ SceneObject::SceneObject(const JSON& json, SceneObject* parent)
 void SceneObject::reloadScripts() {
     for (auto it{ mComponents.begin() }; it != mComponents.end();) {
         bool doIncrement{ true };
-        if ((*it)->isScript()) {
-            auto newComponent{ ComponentManager::instance()
-                                 .createComponentFromName((*it)->getName()) };
+        if ((*it)->asScript()) {
+            auto newComponent{
+                ComponentManager::instance().createComponentFromName(
+                  (*it)->getName(), (*it)->getProperties())
+            };
             if (newComponent) {
                 (*it).reassign(std::move(newComponent));
             } else {
@@ -106,14 +108,16 @@ bool SceneObject::addComponentFromName(std::string_view componentTypeName) {
             return false;
         }
     }
-    std::unique_ptr<Component> component{
-        ComponentManager::instance().createComponentFromName(componentTypeName)
+    std::unique_ptr<ComponentI> component{
+        ComponentManager::instance().createComponentFromName(
+          componentTypeName, EditableProperties{}),
     };
     if (component) {
         mComponents.emplace_back(std::move(component));
+        return true;
     } else {
         std::cerr << "ERROR: Could not find component " << componentTypeName
                   << "\n";
+        return false;
     }
-    return true;
 }

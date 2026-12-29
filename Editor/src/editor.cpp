@@ -100,8 +100,8 @@ void Editor::run() {
         SceneObject& root = mScene.getRootObject();
         for (auto& child : root.getChildren()) {
             for (auto& component : child->getComponents()) {
-                if (component->isScript()) {
-                    ((Script*)component.ptr())->update(deltaTime, child);
+                if (Script * script{ component->asScript() }) {
+                    script->update(deltaTime, child);
                 }
             }
         }

@@ -1,4 +1,8 @@
 TODO:
-- Clean up void* usage somehow?
-- Force update of scripts on dll load
-- Loading popups?
+  - Assets
+    - Registery file
+    - Importer
+    - Maybe a viewer to make sure it works
+    - Directory panel
+    - Asset selector from UI
+    - Incorperate assets into current component / rendering system
